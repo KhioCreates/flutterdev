@@ -1,5 +1,6 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'forgot_password_success.dart'; // Import the success screen
+import 'forgot_password_success.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   @override
@@ -8,6 +9,7 @@ class ForgotPasswordScreen extends StatefulWidget {
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final TextEditingController _emailController = TextEditingController();
+  bool _loading = false;
 
   @override
   void dispose() {
@@ -18,7 +20,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Color(0xFF6B6B6B), // Dark gray background
+      backgroundColor: Color(0xFF6B6B6B),
       body: SafeArea(
         child: Column(
           children: [
@@ -28,13 +30,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  // Three dots menu
-                  Icon(
-                    Icons.more_horiz,
-                    color: Colors.white,
-                    size: 24,
-                  ),
-                  // Title
+                  Icon(Icons.more_horiz, color: Colors.white, size: 24),
                   Text(
                     'Forgot Password',
                     style: TextStyle(
@@ -43,24 +39,17 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  // Close button
                   GestureDetector(
-                    onTap: () {
-                      Navigator.pop(context);
-                    },
-                    child: Icon(
-                      Icons.close,
-                      color: Colors.white,
-                      size: 24,
-                    ),
+                    onTap: () => Navigator.pop(context),
+                    child: Icon(Icons.close, color: Colors.white, size: 24),
                   ),
                 ],
               ),
             ),
 
-            // Main content
+            // Scrollable content
             Expanded(
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: EdgeInsets.symmetric(horizontal: 30),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -81,7 +70,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       ),
                       child: ClipOval(
                         child: Image.asset(
-                          'assets/images/logo.png', // Same logo as login screen
+                          'assets/images/logo.png',
                           width: 120,
                           height: 120,
                           fit: BoxFit.cover,
@@ -163,7 +152,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       ),
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Color(0xFF5A5A5A), // Slightly lighter gray
+                          backgroundColor: Color(0xFF5A5A5A),
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(25),
@@ -171,10 +160,17 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           padding: EdgeInsets.symmetric(vertical: 18),
                           elevation: 0,
                         ),
-                        onPressed: () {
-                          _handleSubmit();
-                        },
-                        child: Text(
+                        onPressed: _loading ? null : _handleSubmit,
+                        child: _loading
+                            ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                            : const Text(
                           'Submit',
                           style: TextStyle(
                             fontSize: 16,
@@ -184,40 +180,37 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       ),
                     ),
 
-                    SizedBox(height: 60),
+                    SizedBox(height: 30),
+
+                    // Bottom text
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          'Remember Password? ',
+                          style: TextStyle(
+                            color: Colors.white.withOpacity(0.8),
+                            fontSize: 14,
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: () => Navigator.pop(context),
+                          child: Text(
+                            'Sign in',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              decoration: TextDecoration.underline,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    SizedBox(height: 30),
                   ],
                 ),
-              ),
-            ),
-
-            // Bottom text
-            Padding(
-              padding: EdgeInsets.only(bottom: 40),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    'Remember Password? ',
-                    style: TextStyle(
-                      color: Colors.white.withOpacity(0.8),
-                      fontSize: 14,
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: () {
-                      Navigator.pop(context); // Go back to login screen
-                    },
-                    child: Text(
-                      'Sign in',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        decoration: TextDecoration.underline,
-                      ),
-                    ),
-                  ),
-                ],
               ),
             ),
           ],
@@ -226,26 +219,32 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     );
   }
 
-  void _handleSubmit() {
+  Future<void> _handleSubmit() async {
     String email = _emailController.text.trim();
-
-    if (email.isEmpty) {
-      _showMessage('Please enter your email address');
-      return;
-    }
 
     if (!_isValidEmail(email)) {
       _showMessage('Please enter a valid email address');
       return;
     }
 
-    // Navigate to success screen
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => ForgotPasswordSuccessScreen(),
-      ),
-    );
+    setState(() => _loading = true);
+
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (context) => ForgotPasswordSuccessScreen(),
+        ),
+      );
+    } on FirebaseAuthException catch (e) {
+      _showMessage(e.message ?? 'An error occurred. Please try again.');
+    } catch (e) {
+      _showMessage('An unexpected error occurred. Please try again.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   bool _isValidEmail(String email) {

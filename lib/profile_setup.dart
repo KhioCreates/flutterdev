@@ -1,345 +1,186 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'welcome_screen.dart'; // Import the welcome screen
 
 class ProfileSetupScreen extends StatefulWidget {
+  // This screen now receives a callback function to signal completion.
+  final VoidCallback onSetupComplete;
+
+  const ProfileSetupScreen({super.key, required this.onSetupComplete});
+
   @override
-  _ProfileSetupScreenState createState() => _ProfileSetupScreenState();
+  State<ProfileSetupScreen> createState() => _ProfileSetupScreenState();
 }
 
 class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
-  final TextEditingController _firstNameController = TextEditingController();
-  final TextEditingController _lastNameController = TextEditingController();
-  final TextEditingController _dateOfBirthController = TextEditingController();
-  final TextEditingController _emailController = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  final _firstCtrl = TextEditingController();
+  final _lastCtrl = TextEditingController();
+  final _dobCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
+
+  DateTime? _dob;
+  bool _submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      _emailCtrl.text = user.email ?? '';
+    }
+  }
 
   @override
   void dispose() {
-    _firstNameController.dispose();
-    _lastNameController.dispose();
-    _dateOfBirthController.dispose();
-    _emailController.dispose();
+    _firstCtrl.dispose();
+    _lastCtrl.dispose();
+    _dobCtrl.dispose();
+    _emailCtrl.dispose();
     super.dispose();
+  }
+
+  String? _required(String? v, String label) =>
+      (v == null || v.trim().isEmpty) ? '$label is required' : null;
+
+  String? _email(String? v) {
+    final base = _required(v, 'Email');
+    if (base != null) return base;
+    final ok = RegExp(r'^[\w\.-]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(v!.trim());
+    return ok ? null : 'Enter a valid email';
+  }
+
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _dob ?? DateTime(now.year - 20, now.month, now.day),
+      firstDate: DateTime(1900),
+      lastDate: now,
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: const ColorScheme.light(
+            primary: Color(0xFF6B6B6B),
+            onPrimary: Colors.white,
+            surface: Colors.white,
+            onSurface: Colors.black,
+          ),
+        ),
+        child: child!,
+      ),
+    );
+    if (picked != null) {
+      setState(() {
+        _dob = picked;
+        _dobCtrl.text = '${picked.day.toString().padLeft(2, '0')}/${picked.month.toString().padLeft(2, '0')}/${picked.year}';
+      });
+    }
+  }
+
+  // This method now calls the onSetupComplete callback instead of navigating.
+  Future<void> _continue() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _submitting = true);
+
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Error: Not signed in.')));
+        setState(() => _submitting = false);
+      }
+      return;
+    }
+
+    try {
+      await user.updateProfile(displayName: '${_firstCtrl.text.trim()} ${_lastCtrl.text.trim()}');
+      // Instead of navigating, we call the callback to notify the AuthGate.
+      widget.onSetupComplete();
+    } on FirebaseAuthException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'An error occurred.')));
+      }
+    } finally {
+      // No need to set submitting to false if the widget is being replaced.
+    }
+  }
+
+  // The skip button also calls the onSetupComplete callback.
+  void _skip() {
+    widget.onSetupComplete();
+  }
+
+  InputDecoration _decor({required String hint, IconData? prefix, Widget? suffix}) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: const TextStyle(color: Colors.black54, fontSize: 16),
+      prefixIcon: prefix != null ? Icon(prefix, color: Colors.black54) : null,
+      suffixIcon: suffix,
+      filled: true,
+      fillColor: Colors.white.withOpacity(0.8),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(25), borderSide: BorderSide.none),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(25), borderSide: BorderSide.none),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(25), borderSide: const BorderSide(color: Color(0xFF6B6B6B), width: 2)),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final headerColor = const Color(0xFF6B6B6B);
+
     return Scaffold(
-      backgroundColor: Color(0xFFced7e0), // Light blue-gray background
+      backgroundColor: const Color(0xFFced7e0),
       body: SafeArea(
         child: Column(
           children: [
-            // Top section with title and close button
             Container(
               width: double.infinity,
-              padding: EdgeInsets.symmetric(horizontal: 20, vertical: 30),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 30),
               decoration: BoxDecoration(
-                color: Color(0xFF6B6B6B), // Dark gray header
-                borderRadius: BorderRadius.only(
-                  bottomLeft: Radius.circular(20),
-                  bottomRight: Radius.circular(20),
-                ),
+                color: headerColor,
+                borderRadius: const BorderRadius.only(bottomLeft: Radius.circular(20), bottomRight: Radius.circular(20)),
               ),
               child: Column(
                 children: [
-                  // Top bar with menu and close
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Icon(
-                        Icons.more_horiz,
-                        color: Colors.white,
-                        size: 24,
-                      ),
-                      GestureDetector(
-                        onTap: () {
-                          Navigator.pop(context);
-                        },
-                        child: Icon(
-                          Icons.close,
-                          color: Colors.white,
-                          size: 24,
-                        ),
-                      ),
-                    ],
+                    children: const [Icon(Icons.more_horiz, color: Colors.white, size: 24), Icon(Icons.close, color: Colors.white, size: 24)],
                   ),
-
-                  SizedBox(height: 30),
-
-                  // Title text
-                  Align(
+                  const SizedBox(height: 30),
+                  const Align(
                     alignment: Alignment.centerLeft,
-                    child: Text(
-                      'Let\'s\nFill\nYour\nProfile',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 36,
-                        fontWeight: FontWeight.bold,
-                        height: 1.1,
-                      ),
-                    ),
+                    child: Text("Let's\nFill\nYour\nProfile", style: TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold, height: 1.1)),
                   ),
                 ],
               ),
             ),
-
-            // Form section
             Expanded(
-              child: Padding(
-                padding: EdgeInsets.all(30),
-                child: Column(
-                  children: [
-                    SizedBox(height: 20),
-
-                    // First Name
-                    TextField(
-                      controller: _firstNameController,
-                      style: TextStyle(color: Colors.black87),
-                      decoration: InputDecoration(
-                        hintText: 'First Name',
-                        hintStyle: TextStyle(
-                          color: Colors.black54,
-                          fontSize: 16,
-                        ),
-                        prefixIcon: Icon(
-                          Icons.person_outline,
-                          color: Colors.black54,
-                        ),
-                        filled: true,
-                        fillColor: Colors.white.withOpacity(0.8),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 18,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(25),
-                          borderSide: BorderSide.none,
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(25),
-                          borderSide: BorderSide.none,
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(25),
-                          borderSide: BorderSide(
-                            color: Color(0xFF6B6B6B),
-                            width: 2,
-                          ),
-                        ),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(30),
+                child: Form(
+                  key: _formKey,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 12),
+                      TextFormField(controller: _firstCtrl, textInputAction: TextInputAction.next, validator: (v) => _required(v, 'First name'), decoration: _decor(hint: 'First Name', prefix: Icons.person_outline)),
+                      const SizedBox(height: 20),
+                      TextFormField(controller: _lastCtrl, textInputAction: TextInputAction.next, validator: (v) => _required(v, 'Last name'), decoration: _decor(hint: 'Last Name', prefix: Icons.person_outline)),
+                      const SizedBox(height: 20),
+                      TextFormField(controller: _dobCtrl, readOnly: true, validator: (v) => (v == null || v.isEmpty) ? 'Date of birth is required' : null, onTap: _pickDate, decoration: _decor(hint: 'Date of Birth', prefix: Icons.calendar_today_outlined, suffix: const Icon(Icons.calendar_today_outlined, color: Colors.black54))),
+                      const SizedBox(height: 20),
+                      TextFormField(controller: _emailCtrl, keyboardType: TextInputType.emailAddress, textInputAction: TextInputAction.done, validator: _email, onFieldSubmitted: (_) => _continue(), decoration: _decor(hint: 'Email', prefix: Icons.email_outlined)),
+                      const SizedBox(height: 28),
+                      Row(
+                        children: [
+                          Expanded(child: _PillButton(label: 'Skip', onPressed: _submitting ? null : _skip)),
+                          const SizedBox(width: 20),
+                          Expanded(child: _PillButton(label: 'Continue', onPressed: _submitting ? null : _continue, loading: _submitting)),
+                        ],
                       ),
-                    ),
-
-                    SizedBox(height: 20),
-
-                    // Last Name
-                    TextField(
-                      controller: _lastNameController,
-                      style: TextStyle(color: Colors.black87),
-                      decoration: InputDecoration(
-                        hintText: 'Last Name',
-                        hintStyle: TextStyle(
-                          color: Colors.black54,
-                          fontSize: 16,
-                        ),
-                        prefixIcon: Icon(
-                          Icons.person_outline,
-                          color: Colors.black54,
-                        ),
-                        filled: true,
-                        fillColor: Colors.white.withOpacity(0.8),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 18,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(25),
-                          borderSide: BorderSide.none,
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(25),
-                          borderSide: BorderSide.none,
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(25),
-                          borderSide: BorderSide(
-                            color: Color(0xFF6B6B6B),
-                            width: 2,
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    SizedBox(height: 20),
-
-                    // Date of Birth
-                    TextField(
-                      controller: _dateOfBirthController,
-                      style: TextStyle(color: Colors.black87),
-                      readOnly: true,
-                      onTap: () => _selectDate(context),
-                      decoration: InputDecoration(
-                        hintText: 'Date of Birth',
-                        hintStyle: TextStyle(
-                          color: Colors.black54,
-                          fontSize: 16,
-                        ),
-                        prefixIcon: Icon(
-                          Icons.calendar_today_outlined,
-                          color: Colors.black54,
-                        ),
-                        suffixIcon: Icon(
-                          Icons.calendar_today_outlined,
-                          color: Colors.black54,
-                        ),
-                        filled: true,
-                        fillColor: Colors.white.withOpacity(0.8),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 18,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(25),
-                          borderSide: BorderSide.none,
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(25),
-                          borderSide: BorderSide.none,
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(25),
-                          borderSide: BorderSide(
-                            color: Color(0xFF6B6B6B),
-                            width: 2,
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    SizedBox(height: 20),
-
-                    // Email
-                    TextField(
-                      controller: _emailController,
-                      style: TextStyle(color: Colors.black87),
-                      keyboardType: TextInputType.emailAddress,
-                      decoration: InputDecoration(
-                        hintText: 'Email',
-                        hintStyle: TextStyle(
-                          color: Colors.black54,
-                          fontSize: 16,
-                        ),
-                        prefixIcon: Icon(
-                          Icons.email_outlined,
-                          color: Colors.black54,
-                        ),
-                        filled: true,
-                        fillColor: Colors.white.withOpacity(0.8),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 18,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(25),
-                          borderSide: BorderSide.none,
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(25),
-                          borderSide: BorderSide.none,
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(25),
-                          borderSide: BorderSide(
-                            color: Color(0xFF6B6B6B),
-                            width: 2,
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    Spacer(),
-
-                    // Buttons
-                    Row(
-                      children: [
-                        // Skip button
-                        Expanded(
-                          child: Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(25),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withOpacity(0.2),
-                                  blurRadius: 8,
-                                  offset: Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            child: ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Color(0xFF6B6B6B),
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(25),
-                                ),
-                                padding: EdgeInsets.symmetric(vertical: 16),
-                                elevation: 0,
-                              ),
-                              onPressed: () {
-                                _handleSkip();
-                              },
-                              child: Text(
-                                'Skip',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-
-                        SizedBox(width: 20),
-
-                        // Continue button
-                        Expanded(
-                          child: Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(25),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withOpacity(0.2),
-                                  blurRadius: 8,
-                                  offset: Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            child: ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Color(0xFF6B6B6B),
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(25),
-                                ),
-                                padding: EdgeInsets.symmetric(vertical: 16),
-                                elevation: 0,
-                              ),
-                              onPressed: () {
-                                _handleContinue();
-                              },
-                              child: Text(
-                                'Continue',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    SizedBox(height: 20),
-                  ],
+                      const SizedBox(height: 20),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -348,96 +189,26 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       ),
     );
   }
+}
 
-  Future<void> _selectDate(BuildContext context) async {
-    final DateTime? picked = await showDatePicker(
-      context: context,
-      initialDate: DateTime.now().subtract(Duration(days: 365 * 20)),
-      firstDate: DateTime(1900),
-      lastDate: DateTime.now(),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme.light(
-              primary: Color(0xFF6B6B6B),
-              onPrimary: Colors.white,
-              surface: Colors.white,
-              onSurface: Colors.black,
-            ),
-          ),
-          child: child!,
-        );
-      },
-    );
+class _PillButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onPressed;
+  final bool loading;
 
-    if (picked != null) {
-      setState(() {
-        _dateOfBirthController.text =
-        "${picked.day}/${picked.month}/${picked.year}";
-      });
-    }
-  }
+  const _PillButton({required this.label, this.onPressed, this.loading = false});
 
-  void _handleSkip() {
-    // Navigate to welcome screen with default name
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => WelcomeScreen(
-          firstName: 'User', // Default name for skipped profile
-          lastName: '',
-        ),
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(25),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 8, offset: const Offset(0, 4))],
       ),
-    );
-  }
-
-  void _handleContinue() {
-    // Validate required fields
-    if (_firstNameController.text.trim().isEmpty) {
-      _showMessage('Please enter your first name');
-      return;
-    }
-
-    if (_lastNameController.text.trim().isEmpty) {
-      _showMessage('Please enter your last name');
-      return;
-    }
-
-    if (_emailController.text.trim().isEmpty) {
-      _showMessage('Please enter your email');
-      return;
-    }
-
-    if (!_isValidEmail(_emailController.text.trim())) {
-      _showMessage('Please enter a valid email');
-      return;
-    }
-
-    // Navigate to welcome screen with user's actual name
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => WelcomeScreen(
-          firstName: _firstNameController.text.trim(),
-          lastName: _lastNameController.text.trim(),
-        ),
-      ),
-    );
-  }
-
-  bool _isValidEmail(String email) {
-    return RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(email);
-  }
-
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: Color(0xFF6B6B6B),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-        ),
+      child: ElevatedButton(
+        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6B6B6B), foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)), padding: const EdgeInsets.symmetric(vertical: 16), elevation: 0),
+        onPressed: onPressed,
+        child: loading ? const SizedBox(height: 22, width: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
       ),
     );
   }

@@ -2,196 +2,83 @@ import 'package:flutter/material.dart';
 
 class WelcomeScreen extends StatelessWidget {
   final String firstName;
-  final String lastName;
+  final VoidCallback onContinue;
 
   const WelcomeScreen({
-    Key? key,
-    this.firstName = 'User', // Default name if skipped
-    this.lastName = '',
-  }) : super(key: key);
+    super.key,
+    required this.firstName,
+    required this.onContinue,
+  });
 
   @override
   Widget build(BuildContext context) {
-    // Create display name
     String displayName = firstName.isNotEmpty ? firstName : 'User';
-    if (lastName.isNotEmpty) {
-      displayName = '$firstName $lastName';
-    }
 
     return Scaffold(
-      backgroundColor: Color(0xFF6B6B6B), // Dark gray background
+      backgroundColor: const Color(0xFF646464),
       body: SafeArea(
         child: Padding(
-          padding: EdgeInsets.all(30),
+          padding: const EdgeInsets.all(25.0),
           child: Column(
             children: [
-              // Top bar with menu and close
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Icon(
-                    Icons.more_horiz,
-                    color: Colors.white,
-                    size: 24,
-                  ),
-                  GestureDetector(
-                    onTap: () {
-                      // Close the app or navigate to main screen
-                      Navigator.popUntil(context, (route) => route.isFirst);
-                    },
-                    child: Icon(
-                      Icons.close,
-                      color: Colors.white,
-                      size: 24,
-                    ),
-                  ),
+                  IconButton(onPressed: () {}, icon: const Icon(Icons.more_horiz, color: Colors.white)),
+                  IconButton(onPressed: onContinue, icon: const Icon(Icons.close, color: Colors.white)),
                 ],
               ),
-
-              // Main content
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    // Welcome message
-                    Text(
-                      'Welcome, ${displayName}!',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      textAlign: TextAlign.center,
+              const Spacer(),
+              Text(
+                'Welcome, $displayName!',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 36, fontWeight: FontWeight.bold, color: Colors.white, height: 1.2),
+              ),
+              const SizedBox(height: 20),
+              RichText(
+                textAlign: TextAlign.center,
+                text: const TextSpan(
+                  style: TextStyle(fontSize: 18, color: Colors.white, height: 1.5),
+                  children: <TextSpan>[
+                    TextSpan(text: 'Your creative journey continues here in the '),
+                    TextSpan(
+                      text: 'Color Mix Lab',
+                      style: TextStyle(color: Color(0xFFFF3131), fontWeight: FontWeight.bold),
                     ),
-
-                    SizedBox(height: 30),
-
-                    // Description text
-                    RichText(
-                      textAlign: TextAlign.center,
-                      text: TextSpan(
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          height: 1.5,
-                        ),
-                        children: [
-                          TextSpan(
-                            text: 'Your creative journey continues here in the ',
-                          ),
-                          TextSpan(
-                            text: 'Color Mix Lab',
-                            style: TextStyle(
-                              color: Colors.red,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          TextSpan(
-                            text: '. Get ready to blend, experiment, and unleash your artistic flair. Let\'s create some vibrant masterpieces together!',
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    SizedBox(height: 50),
-
-                    // Color wheel logo
-                    Container(
-                      width: 150,
-                      height: 150,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.3),
-                            blurRadius: 15,
-                            offset: Offset(0, 8),
-                          ),
-                        ],
-                      ),
-                      child: ClipOval(
-                        child: Image.asset(
-                          'assets/images/logo.png', // Same logo as other screens
-                          width: 150,
-                          height: 150,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                    ),
-
-                    SizedBox(height: 80),
+                    TextSpan(text: '. Get ready to blend, experiment, and unleash your artistic flair. Let\'s create some vibrant masterpieces together!'),
                   ],
                 ),
               ),
-
-              // Continue button
+              const SizedBox(height: 40),
               Container(
-                width: double.infinity,
+                width: 150,
+                height: 150,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(25),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.3),
-                      blurRadius: 10,
-                      offset: Offset(0, 5),
-                    ),
-                  ],
-                ),
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.transparent,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(25),
-                      side: BorderSide(
-                        color: Colors.white.withOpacity(0.8),
-                        width: 2,
-                      ),
-                    ),
-                    padding: EdgeInsets.symmetric(vertical: 18),
-                    elevation: 0,
+                  shape: BoxShape.circle,
+                  gradient: const RadialGradient(
+                    colors: [Color(0xAAFFFFFF), Color(0x00FFFFFF)],
+                    stops: [0.8, 1.0],
                   ),
-                  onPressed: () {
-                    _handleContinue(context);
-                  },
-                  child: Text(
-                    'Continue',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                  boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 8))],
                 ),
+                child: ClipOval(child: Image.asset('assets/images/logo.png', fit: BoxFit.cover)),
               ),
-
-              SizedBox(height: 30),
+              const SizedBox(height: 50),
+              OutlinedButton(
+                onPressed: onContinue,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(double.infinity, 50),
+                  side: const BorderSide(color: Colors.white, width: 2),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                ),
+                child: const Text('Continue', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              ),
+              const Spacer(),
             ],
           ),
         ),
       ),
     );
-  }
-
-  void _handleContinue(BuildContext context) {
-    // TODO: Navigate to the main app screen
-    // For now, just show a message and go back
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Welcome to Color Mix Lab!'),
-        backgroundColor: Color(0xFF6B6B6B),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-        ),
-      ),
-    );
-
-    // Navigate to your main app screen here
-    // Example: Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => MainAppScreen()));
-
-    // For demo purposes, go back to login
-    Future.delayed(Duration(seconds: 1), () {
-      Navigator.popUntil(context, (route) => route.isFirst);
-    });
   }
 }

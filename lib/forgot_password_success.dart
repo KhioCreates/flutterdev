@@ -20,9 +20,8 @@ class ForgotPasswordSuccessScreen extends StatelessWidget {
                     color: Colors.white,
                     size: 24,
                   ),
-                  // Empty space for centering
+
                   Spacer(),
-                  // Close button
                   GestureDetector(
                     onTap: () {
                       // Navigate back to login screen (pop all screens)
@@ -120,7 +119,7 @@ class ForgotPasswordSuccessScreen extends StatelessWidget {
                           Text(
                             'Email Sent',
                             style: TextStyle(
-                              color: Colors.red, // Red color as shown in image
+                              color: Colors.green, // Changed to green
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
                             ),
